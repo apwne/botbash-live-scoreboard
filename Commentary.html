@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg:#12171e; --panel:#1b222c; --line:#323c49; --text:#edf1f6; --muted:#a2adba;
+    --a:#6db0f5; --b:#f0a262; --good:#6ad08f; --warn:#f28b92; --m:#7cc4ff; --f:#ffb3d1;
+    color-scheme:dark;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+  button, select, input { font:inherit; color:inherit; }
+  header { background:#0b0f14; padding:12px 16px; }
+  .wrap { max-width:1000px; margin:0 auto; }
+  header .wrap { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
+  h1 { font-size:22px; margin:0; line-height:1.2; }
+  .sub { font-size:14px; color:var(--muted); }
+  .air { font-size:14px; font-weight:700; }
+  .air.on { color:var(--warn); }
+  main { padding:14px 16px 28px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin-bottom:14px; }
+  .pad { padding:13px 14px; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  .btn { border:1px solid var(--line); background:var(--bg); border-radius:6px; padding:9px 14px; cursor:pointer; font-weight:600; }
+  .btn.pri { background:var(--good); border-color:var(--good); color:#0b0f14; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .game-title { font-weight:600; padding:11px 14px; border-bottom:1px solid var(--line); }
+  .lanes { display:grid; grid-template-columns:1fr 1fr; }
+  .lane { padding:12px 14px; min-width:0; }
+  .lane + .lane { border-left:1px solid var(--line); }
+  .label { font-size:12px; font-weight:700; letter-spacing:.05em; }
+  .lA .label { color:var(--a); } .lB .label { color:var(--b); }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .team { font-size:20px; font-weight:700; overflow-wrap:anywhere; }
+  .pts { font-size:38px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .clock { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .log { min-height:150px; }
+  .line { padding:6px 0; border-top:1px solid var(--line); color:var(--muted); }
+  .line:first-child { border-top:0; font-size:21px; color:var(--text); }
+  .who { font-weight:700; margin-right:6px; }
+  .who.m { color:var(--m); } .who.f { color:var(--f); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px 16px; }
+  label { display:block; font-size:14px; color:var(--muted); margin-bottom:3px; }
+  select, input[type=range] { width:100%; }
+  select { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:7px; }
+  .note { font-size:14px; color:var(--muted); margin:9px 0 0; }
+  .warn { color:var(--warn); font-weight:600; }
+  @media (max-width:600px) {
+    .lanes { grid-template-columns:1fr; }
+    .lane + .lane { border-left:0; border-top:1px solid var(--line); }
+    h1 { font-size:19px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1 id="title">Live Commentary</h1><div class="sub">with Mike and Dana</div></div>
+  <div class="air" id="air">Off air</div>
+</div></header>
+<main class="wrap">
+  <div class="card pad">
+    <div class="btns">
+      <button class="btn pri" id="start">Start commentary</button>
+      <button class="btn" id="demo">Hear a demo game</button>
+      <button class="btn" id="leader" disabled>Announce the leader</button>
+      <button class="btn" id="test">Test voices</button>
+    </div>
+    <p class="note" id="msg">Press Start on the one laptop connected to the room speakers. Other devices will talk separately if they press it too. The demo never touches real scores.</p>
+  </div>
+  <div class="card" id="game"><div class="game-title">Connecting to the scoreboard...</div></div>
+  <div class="card pad log" id="log" aria-live="polite"><div class="line">Mike and Dana are warming up.</div></div>
+  <div class="card pad"><div class="grid">
+    <div><label for="vm">Mike's voice</label><select id="vm"></select></div>
+    <div><label for="vf">Dana's voice</label><select id="vf"></select></div>
+    <div><label for="chat">How much they talk</label><select id="chat"><option value="1.6">Less</option><option value="1" selected>Normal</option><option value="0.65">More</option></select></div>
+    <div><label for="volv">Voice volume</label><input id="volv" type="range" min="0" max="100" value="100"></div>
+    <div><label for="volm">Music volume</label><input id="volm" type="range" min="0" max="100" value="35"></div>
+  </div><p class="note">Microsoft Edge usually has the most natural voices.</p></div>
+</main>
+
+<script>
+var scorePoints = <?!= scorePointsSrc ?>;
+
+// ------------------------------------------------------------------ what they say
+// "||" hands over to the other commentator.
+var LINES = {
+  opening: [
+    "Hey everybody, welcome to BotBash. I'm Mike. || And I'm Dana. Robots, lava, and a few very brave stuffed bears. What more could you want?",
+    "Good to have you with us for BotBash Competition 1. I'm Mike. || I'm Dana. These teams have been building for weeks, and today we find out what works.",
+    "Welcome in, folks. Mike here, and Dana's next to me. || Hi everyone. Quick reminder of what's at stake: points for every obstacle, and more points for speed."
+  ],
+  game_start: [
+    "Alright, game {n} is on. {a} in Lane A, {b} in Lane B.",
+    "Here we go, game {n}. It's {a} against {b}.",
+    "Okay, next up, game {n}. {a} and {b} are on the board. || I've been looking forward to this one.",
+    "Game {n}, let's do it. {a} on one side, {b} on the other.",
+    "Teams are set for game {n}. {a} versus {b}. || Let's see who's done their homework."
+  ],
+  lane_go: [
+    "And {team}'s clock is running.",
+    "{team} is on the clock.",
+    "There's the start for {team}.",
+    "Clock's going for {team}. Four minutes, no more.",
+    "{team} is underway."
+  ],
+  restart: [
+    "Looks like they've reset the clock for {team}.",
+    "Okay, a fresh clock for {team}.",
+    "We've got a restart on the clock for {team}."
+  ],
+  b_bump1: [
+    "{team}'s Bridger is over the speed bump.",
+    "Over the bump goes {team}. First five points.",
+    "Nice and clean, {team} got over the bump.",
+    "{team} cleared the speed bump. That's the easy part, right? || Easy for you to say."
+  ],
+  deploy: [
+    "{team} got that bridge deployed. Twenty points right there.",
+    "There's the bridge from {team}. It's out!",
+    "Bridge is deployed for {team}. That's a big one.",
+    "{team} has the bridge out. Now comes the tricky part. || Yeah, getting it across without touching the lava.",
+    "Oh, that's a good deploy from {team}."
+  ],
+  place: [
+    "It's on! {team} got the bridge across the notch!",
+    "Bridge is placed! {team} just picked up another twenty.",
+    "Oh, beautifully done. {team} put that bridge right over the lava. || That's the moment they practiced for.",
+    "{team} has spanned the notch. That is great to see.",
+    "Look at that, {team}'s bridge is in place. The Rover has a road now."
+  ],
+  b_bump2: [
+    "{team}'s Bridger is back over the bump. Time to send the Rover.",
+    "Bridger's home for {team}, so here comes the Rover.",
+    "That's the Bridger out of the field for {team}. The Rover can go.",
+    "{team} finished the Bridger run. That's half the job. || And now the rescue begins."
+  ],
+  r_bump1: [
+    "{team}'s Rover is over the bump.",
+    "Rover's on its way for {team}.",
+    "{team} is over the bump with the Rover. Next stop, the bridge.",
+    "There goes the Rover for {team}, up and over."
+  ],
+  notch: [
+    "{team} is across the notch! That bridge held up.",
+    "The Rover made it over! Good stuff from {team}.",
+    "Over the lava goes {team}. I wasn't sure about that one. || Me neither, but the bridge did its job.",
+    "{team} crossed the notch. Ten more points.",
+    "Safely across for {team}. Now, where are those survivors?"
+  ],
+  bear_got: [
+    "{team} grabbed a bear. That's {count} of two.",
+    "Got one! {team} picked up a bear.",
+    "One bear rescued by {team}. {count} of two so far.",
+    "There's a bear on board for {team}. || That bear has had quite a day.",
+    "{team} has {count} bear now, and five more points."
+  ],
+  human_got: [
+    "They got the human! {team} made the big rescue!",
+    "That's the one worth ten. {team} has the human!",
+    "Oh, nice work. {team} picked up the human.",
+    "The human's on board for {team}. Now just get home in one piece. || Gently, please.",
+    "{team} made the rescue! That's the most valuable pickup out there."
+  ],
+  r_bump2: [
+    "{team}'s Rover is back over the bump.",
+    "Almost home for {team}, over the bump again.",
+    "{team} cleared the bump on the way back. Hold on tight back there."
+  ],
+  bear_back: [
+    "A bear is back at the start for {team}.",
+    "{team} brought a bear home. That's {count} safe.",
+    "Bear delivered, {team} is at {count} of two."
+  ],
+  human_back: [
+    "The human's home safe! {team} did it!",
+    "Safe and sound. {team} brought the human back to the start.",
+    "And that's an intact human, folks. Good job by {team}. || I'd call that a successful rescue.",
+    "{team} got the human back in one piece. Six more points."
+  ],
+  burst: [
+    "{team} has been busy. That's {pts} more points just there.",
+    "Whoa, a lot happening for {team}. {pts} points in a hurry.",
+    "We're catching up with {team}, who just added {pts}.",
+    "{team} just jumped up by {pts}. Things are moving over there."
+  ],
+  touched: [
+    "Oh, {team} had to step in and touch the bot. That costs them the time bonus.",
+    "Hands on for {team}. Sometimes you've got to do it, but there goes the time bonus.",
+    "{team} reached in there. Smart call if it keeps them going, even without the bonus. || Yep, the points are still out there.",
+    "That's a touch from {team}. The bot heads back to the start zone."
+  ],
+  hand: [
+    "{team} placed the bridge by hand. They lose those twenty, but they can keep on going.",
+    "Okay, {team} put the bridge down by hand. Good decision to keep the run alive.",
+    "Bridge by hand for {team}. Not what they wanted, but the Rover still has a chance. || Exactly. Plenty of points left to get."
+  ],
+  penalty: [
+    "We've got a penalty on {team}.",
+    "Looks like the judges took some points from {team}.",
+    "The officials stepped in there. That's a penalty for {team}."
+  ],
+  finish_clear: [
+    "{team} finished everything in {time} seconds! What a run!",
+    "That's every task complete! {team}, {time} seconds. || Now that's a working robot.",
+    "All done for {team}. {time} seconds on the clock, and a total of {pts}.",
+    "Full clear from {team}! {time} seconds. You love to see it.",
+    "They did it! {team} is done in {time} seconds, for {pts} points."
+  ],
+  finish_part: [
+    "{team} calls it there, at {time} seconds, with {pts} points on the board so far.",
+    "And that's the run for {team}. Good effort.",
+    "{team} is finished at {time} seconds. Some solid points there. || They'll have more chances to go after the rest."
+  ],
+  one_min: [
+    "One minute left on the clock.",
+    "Sixty seconds to go, here we go.",
+    "We're down to the last minute. || This is when things get interesting.",
+    "One minute! Now's the time to hurry, but carefully."
+  ],
+  time_up: [
+    "And that's time! Four minutes are up.",
+    "Time! The clock has run out.",
+    "That's the four minutes. Robots down, everybody."
+  ],
+  final_win: [
+    "That's the game. {winner} takes it, {wpts} to {lpts}.",
+    "Final score, {winner} {wpts}, {loser} {lpts}. Well played, both of you.",
+    "It's official, {winner} wins with {wpts} points. || And {loser} still banked {lpts}, and every point counts in the standings.",
+    "Game over, and it's {winner} on top by {margin}.",
+    "{winner} comes out ahead, {wpts} to {lpts}. Nice work out there."
+  ],
+  final_close: [
+    "Oh, that was close! {winner} by just {margin} points.",
+    "What a finish! Only {margin} points separated those two, and {winner} gets it.",
+    "You couldn't get much tighter. {winner} {wpts}, {loser} {lpts}. || Every little point mattered in that one."
+  ],
+  final_tie: [
+    "Would you believe it, we have a tie at {wpts} points!",
+    "Dead even! Both teams finish on {wpts}.",
+    "A tie! {wpts} apiece. || Well, I did not see that coming."
+  ],
+  lead_change: [
+    "And that changes things. {leader} is the new leader with {lpts} points.",
+    "We have a new team on top. It's {leader}, at {lpts}.",
+    "Take a look at the standings. {leader} just moved into first! || It's still anybody's competition."
+  ],
+  lead_same: [
+    "{leader} is still out in front, with {lpts} points.",
+    "Standings check, {leader} leads on {lpts}.",
+    "No change up top. {leader} holds first place at {lpts}."
+  ],
+  next_up: [
+    "Coming up next, {a} and {b}.",
+    "{a} and {b} are up next, so get those batteries ready.",
+    "While we wait, {a} and {b} should be heading to the board.",
+    "Next game has {a} against {b}. Should be a good one."
+  ],
+  halfway: [
+    "That's game ten done. Every team has now played each other once. || So the rematches start now, and teams know what they're up against."
+  ],
+  champion: [
+    "And there it is, folks. {leader} wins BotBash with {lpts} points! Congratulations! || Great job to every team out there. Thanks for watching, everybody.",
+    "That's the competition, and your champion is {leader}, on {lpts} points! || Big round of applause for all these engineers. I'm Dana. || And I'm Mike. See you next time."
+  ],
+  leader_now: [
+    "Let's check the leaderboard. Right now, {leader} is in first with {lpts} points.",
+    "As things stand, {leader} leads the way on {lpts}.",
+    "If we stopped right now, {leader} would take it, with {lpts} points."
+  ],
+  correction: [
+    "Looks like the judges made a small correction there for {team}.",
+    "Hang on, a quick scoring update for {team}.",
+    "They've adjusted the score for {team}. Referees have the final word."
+  ],
+  react: [
+    "Oh, nice.", "Love that.", "Good stuff.", "Yeah, very nice.", "That's what you want to see.",
+    "Big moment.", "Well done.", "Yep.", "There you go."
+  ],
+  banter_live: [
+    "You know what I like about this course? Two teams can solve the same problem in completely different ways. || Yeah, no two of these bots look the same.",
+    "Look how focused they are over there. || I would be too, with lava involved.",
+    "What's the hardest part of this course, you think? || Honestly? Getting the bridge down without touching the lava.",
+    "Remember, the Bridger has to be fully out before the Rover can go in. || That wait feels long when the clock is running.",
+    "Thirty seconds or under gets you the full fifty time points. || Has anyone ever done this in thirty seconds? || I'd like to meet that robot.",
+    "One thing I always look for is how smooth the driver is on the controls. || Slow is smooth, and smooth is fast.",
+    "Going wired or wireless is allowed today, by the way. || Whatever gets the robot across, right?",
+    "Good driving is underrated. You can have the best robot and still lose it at the ramp.",
+    "That ramp is three and a quarter inches high. || Doesn't sound like much until you're a small robot.",
+    "I'd want a driver and a spotter on this. Somebody watching what the driver can't see. || Good teamwork wins these.",
+    "There's a lot of pressure when the whole class is watching. || And they're handling it pretty well."
+  ],
+  banter_idle: [
+    "So how's your day going, Dana? || Better than the stuffed bears' day, I'll tell you that.",
+    "Do you think the bears know they're worth less than the human? || Please don't tell them.",
+    "If you were a robot, would you be a Bridger or a Rover? || Rover, obviously. All the glory, and somebody else builds the road.",
+    "I love watching the teams make last-minute fixes between rounds. || That's real engineering right there. A little tape and a lot of hope.",
+    "What's your favorite thing to see in a design? || Something simple that just works every time.",
+    "This was never about the fanciest looking robot. || Right, it's whatever gets the job done. Function first.",
+    "Someone needs to check on those batteries. || Fresh batteries have saved a lot of competitions.",
+    "A prototype doesn't need to be pretty. || No, it just needs to survive the speed bump.",
+    "Fun fact, the bridge deck can't be 3D printed. || So you'll see some creative materials out there.",
+    "Think about real disaster robots. They're doing this same kind of job in the real world. || Just with slightly fewer teddy bears.",
+    "I've been thinking about lunch. || Mike, we're working. || You're right. Sorry. After this game.",
+    "Teams that test early usually do better. That's just what I've noticed. || Yep, and it's way less stressful too.",
+    "Testing a robot the night before is a very different feeling from testing it in front of the class. || Oh, absolutely."
+  ],
+  banter_close: [
+    "These two are really close right now. || Could easily come down to a single bear.",
+    "It's neck and neck out there, {a} on {apts}, {b} on {bpts}.",
+    "Not much in it at all. {a} {apts}, {b} {bpts}."
+  ],
+  banter_lead: [
+    "{leader} is the team to beat right now, on {lpts}. || Plenty of games left, though.",
+    "Keep an eye on {leader}. They've been steady so far.",
+    "Total points decide this, so one rough game isn't the end of anyone's day. || That's a nice thing about this format."
+  ]
+};
+
+// ------------------------------------------------------------------ helpers
+var tts = window.CC_TTS || window.speechSynthesis;
+var $ = function (id) { return document.getElementById(id); };
+var NAMES = { m:'Mike', f:'Dana' };
+var S = null, prev = {}, on = false, demoOn = false, offset = 0, baseline = false;
+var queue = [], speaking = false, lastEnd = 0, silence = 8000, lastVoice = 'f', recent = [], fired = {}, leaderNow = null;
+var bags = {}, log = [], voices = { m:null, f:null }, nextUp = null, voiceFails = 0;
+var POLL_MS = 4000;
+
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function esc(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function rpc(fn) {
+  return new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](); });
+}
+function now() { return Date.now(); }
+function say(name) { var m = /^\d{3}-0*(\d+)$/.exec(String(name).trim()); return m ? 'Team ' + m[1] : String(name); }
+function team(id) { for (var i = 0; i < S.teams.length; i++) if (S.teams[i].id === id) return S.teams[i].name; return id; }
+function fmt(x) { return String(Math.round(x * 10) / 10); }
+function pts(g, l) { return scorePoints(g.scores[l], g.status === 'Final'); }
+function focus() {
+  var live = S.games.filter(function (g) { return g.status === 'Live'; });
+  if (live.length) return live[0];
+  var up = S.games.filter(function (g) { return g.status === 'Upcoming'; });
+  return up.length ? up[0] : null;
+}
+function standings() {
+  var r = {};
+  S.teams.forEach(function (t) { r[t.id] = { id:t.id, name:t.name, tot:0, best:-1, fast:1e9 }; });
+  S.games.forEach(function (g) {
+    if (g.status !== 'Final') return;
+    [['A', g.a], ['B', g.b]].forEach(function (p) {
+      var x = pts(g, p[0]), t = r[p[1]];
+      t.tot += x.total;
+      if (x.total > t.best) t.best = x.total;
+      if (x.earned && Number(g.scores[p[0]].timeSec) < t.fast) t.fast = Number(g.scores[p[0]].timeSec);
+    });
+  });
+  return Object.keys(r).map(function (k) { return r[k]; }).sort(function (a, b) {
+    return (b.tot - a.tot) || (b.best - a.best) || (a.fast - b.fast) || a.name.localeCompare(b.name);
+  });
+}
+function finals() { return S.games.filter(function (g) { return g.status === 'Final'; }).length; }
+
+// Every variant is used once before any repeats, and a refill never starts on the last one said.
+function pick(key) {
+  if (!bags[key] || !bags[key].items.length) {
+    var items = LINES[key].slice();
+    for (var i = items.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = items[i]; items[i] = items[j]; items[j] = t; }
+    var last = bags[key] && bags[key].last;
+    if (items.length > 1 && items[items.length - 1] === last) items.unshift(items.pop());
+    bags[key] = { items:items, last:last };
+  }
+  var line = bags[key].items.pop();
+  bags[key].last = line;
+  return line;
+}
+function fill(text, v) { return text.replace(/\{(\w+)\}/g, function (_, k) { return v && v[k] !== undefined ? v[k] : ''; }); }
+
+// ------------------------------------------------------------------ the talking
+function add(key, pr, vars, ttl) {
+  queue.push({ key:key, pr:pr, vars:vars || {}, born:now(), ttl:ttl || (pr >= 3 ? 25000 : pr === 2 ? 12000 : 7000) });
+}
+function drawSilence() {
+  var g = S && focus(), live = g && g.status === 'Live', c = Number($('chat').value);
+  silence = (live ? rnd(22000, 50000) : rnd(25000, 55000)) * c;
+}
+function pump() {
+  if (!on || speaking || !S) return;
+  var t = now();
+  queue = queue.filter(function (q) { return t - q.born < q.ttl; });
+  recent = recent.filter(function (x) { return t - x < 30000; });
+  var since = t - lastEnd;
+  queue.sort(function (a, b) { return (b.pr - a.pr) || (a.born - b.born); });
+  var q = queue[0];
+  if (q) {
+    var ready = q.pr >= 3 ? since > 800 : q.pr === 2 ? since > 3000 && recent.length < 4 : since > 7000 && recent.length < 2;
+    if (ready) { queue.shift(); speak(q); }
+    return;
+  }
+  if (since > silence) banter();
+}
+function banter() {
+  var g = focus(), live = g && g.status === 'Live', r = Math.random(), lead = standings()[0];
+  if (live && g) {
+    var a = pts(g, 'A').total, b = pts(g, 'B').total;
+    if (a + b >= 30 && Math.abs(a - b) <= 10 && r < 0.3) {
+      return speak({ key:'banter_close', pr:0, vars:{ a:say(team(g.a)), b:say(team(g.b)), apts:fmt(a), bpts:fmt(b) } });
+    }
+    return speak({ key:'banter_live', pr:0, vars:{} });
+  }
+  if (finals() > 0 && r < 0.3) return speak({ key:'banter_lead', pr:0, vars:{ leader:say(lead.name), lpts:fmt(lead.tot) } });
+  speak({ key:'banter_idle', pr:0, vars:{} });
+}
+function speak(q) {
+  var turns = fill(pick(q.key), q.vars).split('||').map(function (x) { return x.trim(); });
+  var who = lastVoice === 'm' ? 'f' : 'm';
+  if (Math.random() < 0.2) who = lastVoice;
+  var seq = turns.map(function (x, i) { return { who:i % 2 ? (who === 'm' ? 'f' : 'm') : who, text:x, pr:q.pr }; });
+  if (turns.length === 1 && q.pr >= 2 && Math.random() < 0.22) seq.push({ who:who === 'm' ? 'f' : 'm', text:pick('react'), pr:q.pr });
+  recent.push(now());
+  speaking = true;
+  music.duck(true);
+  sayTurn(seq, 0);
+}
+function sayTurn(seq, i) {
+  if (i >= seq.length || !on) {
+    speaking = false; lastEnd = now(); music.duck(false); drawSilence();
+    return;
+  }
+  var turn = seq[i], done = false;
+  lastVoice = turn.who;
+  showLine(turn.who, turn.text);
+  var next = function (ok) {
+    if (done) return;
+    done = true;
+    clearTimeout(guard);
+    if (ok) voiceFails = 0;
+    setTimeout(function () { sayTurn(seq, i + 1); }, rnd(250, 650));
+  };
+  var words = turn.text.split(/\s+/).length;
+  var guard = setTimeout(function () {       // a browser voice sometimes never reports that it ended
+    tts.cancel();
+    voiceFails++;
+    if (voiceFails >= 2) $('msg').innerHTML = '<span class="warn">The voices are not responding here. Try Microsoft Edge, or pick another voice below.</span>';
+    next(false);
+  }, Math.max(7000, words * 800));
+  var u = new SpeechSynthesisUtterance(turn.text);
+  if (voices[turn.who]) u.voice = voices[turn.who];
+  u.rate = rnd(0.98, 1.05) + (turn.pr >= 3 ? 0.04 : 0);
+  u.pitch = (turn.who === 'm' ? 0.96 : 1.05) + (turn.pr >= 3 ? 0.05 : 0);
+  u.volume = Number($('volv').value) / 100;
+  u.onend = function () { next(true); };
+  u.onerror = function () { next(false); };
+  tts.speak(u);
+}
+function showLine(who, text) {
+  log.unshift({ who:who, text:text, at:now() });
+  $('log').innerHTML = log.slice(0, 4).map(function (l) {
+    return '<div class="line"><span class="who ' + l.who + '">' + NAMES[l.who] + ':</span>' + esc(l.text) + '</div>';
+  }).join('');
+}
+
+// ------------------------------------------------------------------ turning score changes into events
+var TASKS = [
+  ['bb1', 'b_bump1', 1, 5], ['deploy', 'deploy', 2, 20], ['place', 'place', 3, 20], ['bb2', 'b_bump2', 2, 5],
+  ['rb1', 'r_bump1', 1, 5], ['notch', 'notch', 2, 10], ['bearsGot', 'bear_got', 2, 5], ['humanGot', 'human_got', 3, 10],
+  ['rb2', 'r_bump2', 1, 5], ['bearsBack', 'bear_back', 1, 2], ['humanBack', 'human_back', 3, 6]
+];
+function laneEvents(p, g, l) {
+  var a = p.scores[l], b = g.scores[l], name = say(team(l === 'A' ? g.a : g.b)), found = [], gained = 0, dropped = false;
+  TASKS.forEach(function (t) {
+    var was = Number(a[t[0]]) || 0, is = Number(b[t[0]]) || 0;
+    if (is > was) { found.push(t); gained += (is - was) * t[3]; }
+    if (is < was) dropped = true;
+  });
+  if (found.length >= 3) add('burst', 2, { team:name, pts:gained });
+  else found.forEach(function (t) { add(t[1], t[2], { team:name, count:Number(b[t[0]]) || 0 }); });
+  if (dropped && !found.length) add('correction', 1, { team:name });
+  if (!Number(a.touched) && Number(b.touched)) add('touched', 3, { team:name });
+  if (!Number(a.hand) && Number(b.hand)) add('hand', 3, { team:name });
+  if (Number(b.penalty) > Number(a.penalty)) add('penalty', 2, { team:name });
+  if (p.clock[l] !== g.clock[l] && g.clock[l]) add(p.clock[l] ? 'restart' : 'lane_go', 2, { team:name });
+  if (a.timeSec === '' && b.timeSec !== '') {
+    var x = scorePoints(b, false);
+    if (x.earned) { add('finish_clear', 3, { team:name, time:fmt(b.timeSec), pts:fmt(x.total) }); music.sting(); }
+    else add('finish_part', 2, { team:name, time:fmt(b.timeSec), pts:fmt(x.total) });
+  }
+}
+function gameFinal(g) {
+  var a = pts(g, 'A'), b = pts(g, 'B'), diff = Math.abs(a.total - b.total), aw = a.total >= b.total;
+  var v = { winner:say(team(aw ? g.a : g.b)), loser:say(team(aw ? g.b : g.a)), wpts:fmt(Math.max(a.total, b.total)), lpts:fmt(Math.min(a.total, b.total)), margin:fmt(diff) };
+  add(diff === 0 ? 'final_tie' : diff <= 5 ? 'final_close' : 'final_win', 3, v, 40000);
+  music.fanfare();
+  var st = standings(), top = st[0], total = S.games.length;
+  if (finals() === total) { add('champion', 3, { leader:say(top.name), lpts:fmt(top.tot) }, 60000); leaderNow = top.id; return; }
+  if (leaderNow && leaderNow !== top.id) add('lead_change', 2, { leader:say(top.name), lpts:fmt(top.tot) }, 30000);
+  else if (Math.random() < 0.4) add('lead_same', 2, { leader:say(top.name), lpts:fmt(top.tot) }, 30000);
+  leaderNow = top.id;
+  if (total === 20 && finals() === 10) add('halfway', 2, {}, 40000);
+  var up = S.games.filter(function (x) { return x.status === 'Upcoming'; })[0];
+  if (up) nextUp = { at:now() + rnd(15000, 25000), a:say(team(up.a)), b:say(team(up.b)), n:up.n };
+}
+function ingest() {
+  S.games.forEach(function (g) {
+    var p = prev[g.n];
+    if (!p || !baseline) return;
+    if (g.status === 'Upcoming') return;
+    if (p.status !== 'Live' && g.status === 'Live' && p.status === 'Upcoming') {
+      add('game_start', 3, { n:g.n, a:say(team(g.a)), b:say(team(g.b)) });
+      nextUp = null;
+    }
+    if (p.status !== 'Final' || g.status !== 'Final') { laneEvents(p, g, 'A'); laneEvents(p, g, 'B'); }
+    if (p.status !== 'Final' && g.status === 'Final') gameFinal(g);
+  });
+  S.games.forEach(function (g) { prev[g.n] = JSON.parse(JSON.stringify(g)); });
+  if (!baseline) { var t = standings()[0]; leaderNow = finals() ? t.id : null; }
+  baseline = true;
+}
+function clockCheck() {
+  var g = S && focus();
+  var tense = false;
+  if (g && g.status === 'Live') {
+    ['A', 'B'].forEach(function (l) {
+      if (!g.clock[l] || g.scores[l].timeSec !== '') return;
+      var left = 240 - (now() + offset - g.clock[l]) / 1000;
+      if (left <= 60) tense = true;
+      if (left <= 60 && left > 45 && !fired['m' + g.n + g.clock.A + g.clock.B]) { fired['m' + g.n + g.clock.A + g.clock.B] = 1; add('one_min', 2); }
+      if (left <= 0 && left > -10 && !fired['t' + g.n + l + g.clock[l]]) {
+        fired['t' + g.n + l + g.clock[l]] = 1;
+        if (!fired['tg' + g.n + Math.round(g.clock[l] / 15000)]) { fired['tg' + g.n + Math.round(g.clock[l] / 15000)] = 1; add('time_up', 3); }
+      }
+    });
+    music.mode(tense ? 'tense' : 'play');
+  } else music.mode('calm');
+  if (nextUp && now() > nextUp.at) { add('next_up', 2, nextUp, 30000); nextUp = null; }
+}
+
+// ------------------------------------------------------------------ screen
+function clockText(g, l) {
+  if (g.scores[l].timeSec !== '') return 'Done ' + g.scores[l].timeSec + ' s';
+  if (!g.clock[l]) return '4:00';
+  var left = 240 - (now() + offset - g.clock[l]) / 1000;
+  if (left <= 0) return 'TIME';
+  var s = Math.ceil(left);
+  return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+}
+function drawGame() {
+  if (!S) return;
+  var g = focus();
+  if (!g) { $('game').innerHTML = '<div class="game-title">All games are final.</div>'; return; }
+  var lane = function (l) {
+    return '<div class="lane l' + l + '"><div class="row"><span class="label">LANE ' + l + '</span><span class="clock">' + esc(clockText(g, l)) + '</span></div>' +
+      '<div class="row"><span class="team">' + esc(team(l === 'A' ? g.a : g.b)) + '</span><span class="pts">' + fmt(pts(g, l).total) + '</span></div></div>';
+  };
+  $('game').innerHTML = '<div class="game-title">' + (demoOn ? 'Demo: ' : '') + (g.status === 'Live' ? 'Now playing' : 'Up next') + ': Game ' + g.n + ' of ' + S.games.length + '</div>' +
+    '<div class="lanes">' + lane('A') + lane('B') + '</div>';
+}
+
+// ------------------------------------------------------------------ data
+function poll() {
+  if (demoOn) return;
+  rpc('getState').then(function (json) {
+    if (demoOn) return;
+    var st = JSON.parse(json);
+    offset = st.now - Date.now();
+    S = st;
+    $('title').textContent = st.title + ' Live Commentary';
+    if (on || !baseline) ingest();
+    else S.games.forEach(function (g) { prev[g.n] = JSON.parse(JSON.stringify(g)); });
+    drawGame();
+  }).catch(function () {});
+}
+
+// ------------------------------------------------------------------ demo (never touches real scores)
+function blank() { return { bb1:0, deploy:0, place:0, bb2:0, rb1:0, notch:0, bearsGot:0, humanGot:0, rb2:0, bearsBack:0, humanBack:0, touched:0, hand:0, timeSec:'', penalty:0 }; }
+function runDemo() {
+  if (!on) startShow(true);
+  demoOn = true;
+  queue = [];
+  var teams = S ? S.teams : [{ id:'T1', name:'109-01' }, { id:'T2', name:'109-02' }];
+  S = { title:'BotBash Competition 1', teams:teams, games:[
+    { n:1, a:teams[0].id, b:teams[1].id, status:'Upcoming', clock:{ A:0, B:0 }, scores:{ A:blank(), B:blank() } },
+    { n:2, a:teams[1].id, b:teams[0].id, status:'Upcoming', clock:{ A:0, B:0 }, scores:{ A:blank(), B:blank() } }
+  ] };
+  prev = {}; baseline = false; leaderNow = null; offset = 0;
+  ingest();
+  var g = S.games[0], A = g.scores.A, B = g.scores.B;
+  var steps = [
+    [2, function () { g.status = 'Live'; g.clock.A = now(); g.clock.B = now(); }],
+    [10, function () { A.bb1 = 1; }], [17, function () { B.bb1 = 1; }], [24, function () { A.deploy = 1; }],
+    [32, function () { A.place = 1; }], [40, function () { B.deploy = 1; }], [50, function () { A.bb2 = 1; A.rb1 = 1; }],
+    [58, function () { B.hand = 1; }], [66, function () { A.notch = 1; }],
+    [74, function () { g.clock.A -= 110000; g.clock.B -= 110000; prev[1].clock.A = g.clock.A; prev[1].clock.B = g.clock.B; A.bearsGot = 1; }], [82, function () { A.humanGot = 1; }],
+    [90, function () { B.bb2 = 1; B.rb1 = 1; B.notch = 1; }], [98, function () { A.bearsGot = 2; A.rb2 = 1; A.bearsBack = 2; A.humanBack = 1; }],
+    [106, function () { A.timeSec = 192.4; }], [114, function () { B.timeSec = 201; }], [122, function () { g.status = 'Final'; }],
+    [150, function () { endDemo(); }]
+  ];
+  steps.forEach(function (s) {
+    setTimeout(function () { if (!demoOn) return; s[1](); if (demoOn) { ingest(); drawGame(); } }, s[0] * 1000);
+  });
+  $('msg').textContent = 'Demo game running for about two and a half minutes. Real scores are not affected.';
+  drawGame();
+}
+function endDemo() {
+  demoOn = false; S = null; prev = {}; baseline = false; queue = []; nextUp = null;
+  $('msg').textContent = 'Demo finished. Back to the live scoreboard.';
+  poll();
+}
+
+// ------------------------------------------------------------------ background music (made live in the browser)
+var music = (function () {
+  var ctx = null, out = null, duckGain = null, modeName = 'calm', step = 0, nextT = 0, ducked = false;
+  var CH = { C:[60,64,67], G:[55,59,62], Am:[57,60,64], F:[53,57,60], Dm:[50,57,62], E:[52,56,59] };
+  var MODES = {
+    calm:  { bpm:84,  prog:['C','G','Am','F'],  arp:4, hat:0, kick:[],           vol:1 },
+    play:  { bpm:104, prog:['C','Am','F','G'],  arp:2, hat:4, kick:[0,8],        vol:1 },
+    tense: { bpm:118, prog:['Am','F','Dm','E'], arp:2, hat:2, kick:[0,4,8,12],   vol:1.05 }
+  };
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function tone(m, t, dur, type, vol, cut) {
+    var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = type; o.frequency.value = hz(m);
+    f.type = 'lowpass'; f.frequency.value = cut || 2200;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.05, dur / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); f.connect(g); g.connect(duckGain);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function hat(t, vol) {
+    var len = Math.floor(ctx.sampleRate * 0.05), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = b; f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(duckGain); s.start(t);
+  }
+  function kick(t) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(duckGain); o.start(t); o.stop(t + 0.2);
+  }
+  function schedule() {
+    if (!ctx) return;
+    while (nextT < ctx.currentTime + 1.2) {
+      var m = MODES[modeName], s16 = 60 / m.bpm / 4, bar = Math.floor(step / 16) % 4, pos = step % 16, ch = CH[m.prog[bar]];
+      if (pos === 0) ch.forEach(function (n) { tone(n, nextT, s16 * 16, 'triangle', 0.035, 1200); });
+      if (pos === 0 || pos === 8) tone(ch[0] - 12, nextT, s16 * 6, 'sine', 0.09, 500);
+      if (pos % m.arp === 0) tone(ch[(pos / m.arp) % 3] + 12, nextT, s16 * 3, 'sine', 0.05, 2600);
+      if (m.hat && pos % m.hat === 2 % m.hat) hat(nextT, 0.018);
+      if (m.kick.indexOf(pos) >= 0) kick(nextT);
+      nextT += s16; step++;
+    }
+  }
+  function level() { return (Number($('volm').value) / 100) * 0.9; }
+  return {
+    start: function () {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) {
+        ctx = new AC();
+        out = ctx.createGain(); duckGain = ctx.createGain();
+        duckGain.connect(out); out.connect(ctx.destination);
+        out.gain.value = level(); nextT = ctx.currentTime + 0.1;
+        setInterval(schedule, 300);
+      }
+      if (ctx.resume) ctx.resume();
+    },
+    stop: function () { if (ctx && ctx.suspend) ctx.suspend(); },
+    mode: function (m) { if (MODES[m]) modeName = m; },
+    current: function () { return { mode:modeName, state:ctx && ctx.state, ducked:ducked }; },
+    duck: function (d) { ducked = d; if (ctx) duckGain.gain.setTargetAtTime(d ? 0.38 : 1, ctx.currentTime, 0.25); },
+    volume: function () { if (ctx) out.gain.setTargetAtTime(level(), ctx.currentTime, 0.1); },
+    sting: function () { if (!ctx) return; var t = ctx.currentTime + 0.05; [72, 76, 79, 84].forEach(function (n, i) { tone(n, t + i * 0.1, 0.4, 'triangle', 0.08, 3500); }); },
+    fanfare: function () { if (!ctx) return; var t = ctx.currentTime + 0.05; [60, 64, 67, 72, 76, 79].forEach(function (n, i) { tone(n, t + i * 0.12, 0.6, 'triangle', 0.08, 3500); }); }
+  };
+})();
+
+// ------------------------------------------------------------------ voices
+var MALE = /(guy|davis|andrew|brian|christopher|eric|roger|steffan|tony|ryan|thomas|david|mark|george|james|male|daniel|alex|fred)/i;
+var FEMALE = /(aria|jenny|ava|emma|michelle|sara|libby|sonia|zira|hazel|susan|samantha|female|karen|moira|tessa|google us english|natasha|clara)/i;
+function rank(v, want) {
+  var bad = want === 'm' ? FEMALE : MALE, good = want === 'm' ? MALE : FEMALE, n = 0;
+  if (good.test(v.name) && !(want === 'm' && /female/i.test(v.name))) n += 10;
+  if (bad.test(v.name) && !good.test(v.name)) n -= 10;
+  if (/natural/i.test(v.name)) n += 8;
+  if (/^en[-_]US/i.test(v.lang)) n += 2;
+  return n;
+}
+function loadVoices() {
+  var all = tts.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
+  if (!all.length) return;
+  ['m', 'f'].forEach(function (w) {
+    var sel = $(w === 'm' ? 'vm' : 'vf'), sorted = all.slice().sort(function (a, b) { return rank(b, w) - rank(a, w); }), keep = sel.value;
+    sel.innerHTML = sorted.map(function (v) { return '<option value="' + esc(v.name) + '">' + esc(v.name) + '</option>'; }).join('');
+    if (keep && sorted.some(function (v) { return v.name === keep; })) sel.value = keep;
+    voices[w] = sorted.filter(function (v) { return v.name === sel.value; })[0] || sorted[0];
+  });
+  if (voices.m && voices.f && voices.m.name === voices.f.name) {
+    $('msg').textContent = 'This browser has only one English voice, so Mike and Dana sound alike. Try Microsoft Edge.';
+  }
+}
+function chooseVoice(w) {
+  var name = $(w === 'm' ? 'vm' : 'vf').value;
+  tts.getVoices().forEach(function (v) { if (v.name === name) voices[w] = v; });
+}
+
+// ------------------------------------------------------------------ controls
+function startShow(quietOpen) {
+  on = true;
+  music.start();
+  loadVoices();
+  $('start').textContent = 'Pause commentary';
+  $('start').classList.remove('pri');
+  $('leader').disabled = false;
+  $('air').textContent = 'On air';
+  $('air').className = 'air on';
+  lastEnd = now();
+  if (!quietOpen) { baseline = false; poll(); }
+  add('opening', 3, {}, 60000);
+  drawSilence();
+}
+function stopShow() {
+  on = false; queue = []; speaking = false; tts.cancel();
+  music.stop();
+  $('start').textContent = 'Start commentary';
+  $('start').classList.add('pri');
+  $('air').textContent = 'Off air';
+  $('air').className = 'air';
+}
+$('start').addEventListener('click', function () { if (on) stopShow(); else startShow(false); });
+$('demo').addEventListener('click', runDemo);
+$('leader').addEventListener('click', function () {
+  if (!S || !finals()) { $('msg').textContent = 'No games are final yet.'; return; }
+  var t = standings()[0];
+  add('leader_now', 3, { leader:say(t.name), lpts:fmt(t.tot) }, 30000);
+});
+$('test').addEventListener('click', function () {
+  loadVoices();
+  [['m', 'Hi, this is Mike.'], ['f', 'And this is Dana.']].forEach(function (p) {
+    var u = new SpeechSynthesisUtterance(p[1]);
+    if (voices[p[0]]) u.voice = voices[p[0]];
+    u.volume = Number($('volv').value) / 100;
+    tts.speak(u);
+  });
+});
+$('vm').addEventListener('change', function () { chooseVoice('m'); });
+$('vf').addEventListener('change', function () { chooseVoice('f'); });
+$('volm').addEventListener('input', function () { music.volume(); });
+if (tts.addEventListener) tts.addEventListener('voiceschanged', loadVoices);
+loadVoices();
+setInterval(poll, POLL_MS);
+setInterval(pump, 400);
+setInterval(function () { if (S) { if (on) clockCheck(); drawGame(); } }, 1000);
+poll();
+</script>
+</body>
+</html>

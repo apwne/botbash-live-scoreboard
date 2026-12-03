@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg:#f3f5f8; --panel:#ffffff; --line:#d5dbe3; --text:#17202b; --muted:#5a6675;
+    --a:#1660b8; --a-soft:#e4effb; --b:#b4530a; --b-soft:#fbeee2;
+    --good:#1c7c40; --good-soft:#e2f4e8; --warn:#a6242c; --warn-soft:#fbe6e7; --head:#17202b; --head-text:#ffffff;
+  }
+  :root[data-theme="dark"] {
+    --bg:#12171e; --panel:#1b222c; --line:#323c49; --text:#edf1f6; --muted:#a2adba;
+    --a:#6db0f5; --a-soft:#1b2d42; --b:#f0a262; --b-soft:#3a2819;
+    --good:#6ad08f; --good-soft:#17321f; --warn:#f28b92; --warn-soft:#3b1c1f; --head:#0b0f14; --head-text:#ffffff;
+    color-scheme:dark;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+  button, input { font:inherit; color:inherit; }
+  header { background:var(--head); color:var(--head-text); padding:12px 16px; }
+  .hwrap, main { max-width:1180px; margin:0 auto; }
+  .hwrap { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
+  h1 { font-size:22px; margin:0; line-height:1.2; }
+  .sub { font-size:14px; opacity:.8; }
+  .hright { display:flex; gap:10px; align-items:center; font-size:14px; }
+  .hbtn { background:transparent; border:1px solid rgba(255,255,255,.5); color:#fff; border-radius:6px; padding:5px 10px; cursor:pointer; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#49d17d; margin-right:5px; }
+  .dot.off { background:#ee6b73; }
+  nav { display:flex; gap:6px; max-width:1180px; margin:12px auto 0; padding:0 16px; }
+  nav button { border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:7px 14px; cursor:pointer; }
+  nav button.on { background:var(--text); color:var(--bg); border-color:var(--text); }
+  main { padding:14px 16px 28px; }
+  h2 { font-size:17px; margin:22px 0 8px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  .now-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 14px; padding:11px 14px; border-bottom:1px solid var(--line); }
+  .now-title { font-weight:600; }
+  .clock { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .clock.over { color:var(--warn); }
+  .lanes { display:grid; grid-template-columns:1fr 1fr; }
+  .lane { padding:13px 14px; min-width:0; }
+  .lane + .lane { border-left:1px solid var(--line); }
+  .lane-label { font-size:12px; font-weight:700; letter-spacing:.05em; }
+  .lA .lane-label { color:var(--a); } .lB .lane-label { color:var(--b); }
+  .laneclock { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-top:9px; }
+  .lane-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .lane-name { font-size:20px; font-weight:700; overflow-wrap:anywhere; }
+  .lane-total { font-size:42px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .parts { display:flex; flex-wrap:wrap; gap:3px 14px; font-size:14px; color:var(--muted); margin:3px 0 9px; font-variant-numeric:tabular-nums; }
+  .ticks { display:grid; grid-template-columns:1fr 1fr; gap:3px 12px; font-size:14px; }
+  .tick { color:var(--muted); }
+  .tick b { display:inline-block; width:17px; font-weight:700; }
+  .tick.done { color:var(--good); font-weight:600; }
+  .tick-h { grid-column:1/-1; font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.05em; margin-top:5px; }
+  .flag { display:inline-block; font-size:13px; font-weight:600; color:var(--warn); background:var(--warn-soft); border-radius:4px; padding:1px 7px; margin-top:7px; margin-right:4px; }
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { padding:8px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { font-size:12.5px; color:var(--muted); font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  .tl { text-align:left; }
+  td.team { font-weight:600; white-space:normal; overflow-wrap:anywhere; }
+  td.tot { font-weight:800; font-size:18px; }
+  tr.first td { background:var(--good-soft); }
+  tr.liverow td { background:var(--a-soft); }
+  .pill { font-size:12.5px; font-weight:600; color:var(--muted); }
+  .pill.live { color:var(--a); } .pill.final { color:var(--good); }
+  .winner { font-weight:700; }
+  .note { font-size:14px; color:var(--muted); margin:7px 2px 0; }
+  .foot { margin-top:24px; font-size:14px; color:var(--muted); display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .linkbtn { background:none; border:0; padding:0; text-decoration:underline; color:var(--muted); cursor:pointer; }
+  .pinform { display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; align-items:center; }
+  input[type=password], input[type=text], input[type=number] { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:7px 9px; min-width:0; }
+  .btn { border:1px solid var(--line); background:var(--panel); border-radius:6px; padding:8px 13px; cursor:pointer; font-weight:600; }
+  .btn.pri { background:var(--a); color:#fff; border-color:var(--a); }
+  :root[data-theme="dark"] .btn.pri { color:#0b0f14; }
+  .btn.go { background:var(--good); color:#fff; border-color:var(--good); }
+  :root[data-theme="dark"] .btn.go { color:#0b0f14; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .err { color:var(--warn); font-weight:600; }
+  .banner { background:var(--warn-soft); color:var(--warn); padding:9px 14px; border-radius:6px; margin-bottom:12px; font-weight:600; }
+  .ctl { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:11px 14px; border-bottom:1px solid var(--line); }
+  .ctl select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; min-width:0; max-width:100%; }
+  .grow { flex:1 1 auto; }
+  .sec { font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.05em; margin:13px 0 5px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; border-top:1px solid var(--line); padding:4px 0; }
+  .row small { color:var(--muted); display:block; font-size:12.5px; }
+  .tgl { min-width:62px; min-height:36px; border-radius:6px; border:1px solid var(--line); background:var(--bg); cursor:pointer; font-weight:700; }
+  .tgl.on { background:var(--good); border-color:var(--good); color:#fff; }
+  .tgl.bad.on { background:var(--warn); border-color:var(--warn); color:#fff; }
+  .tgl:disabled { opacity:.4; cursor:default; }
+  .step { display:flex; gap:3px; }
+  .step button { width:38px; height:36px; border-radius:6px; border:1px solid var(--line); background:var(--bg); cursor:pointer; font-weight:700; }
+  .step button.on { background:var(--good); border-color:var(--good); color:#fff; }
+  :root[data-theme="dark"] .tgl.on, :root[data-theme="dark"] .step button.on { color:#0b0f14; }
+  .row input[type=number] { width:88px; }
+  .timebox { display:flex; gap:6px; align-items:center; }
+  .sumline { font-weight:700; font-variant-numeric:tabular-nums; margin-top:9px; padding-top:9px; border-top:2px solid var(--line); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .teamrow { display:flex; gap:10px; align-items:center; padding:9px 14px; border-bottom:1px solid var(--line); }
+  .teamrow:last-child { border-bottom:0; }
+  .teamrow span { width:58px; color:var(--muted); flex:none; }
+  .teamrow input { flex:1 1 auto; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; padding:16px; z-index:5; }
+  .qrbox { background:#fff; color:#111; border-radius:10px; padding:22px; text-align:center; max-width:100%; }
+  .qrbox #qr { display:flex; justify-content:center; margin-bottom:12px; }
+  .qrbox #qr img, .qrbox #qr canvas { max-width:100%; height:auto; }
+  .qrbox p { margin:0 0 10px; overflow-wrap:anywhere; font-size:14px; }
+  .qrbox button { color:#111; }
+  @media (max-width:720px) {
+    .lanes { grid-template-columns:1fr; }
+    .lane + .lane { border-left:0; border-top:1px solid var(--line); }
+    h1 { font-size:19px; }
+    th, td { padding:7px 6px; }
+    .hideS { display:none; }
+  }
+</style>
+</head>
+<body>
+<header><div class="hwrap">
+  <div><h1 id="title">BotBash Competition 1</h1><div class="sub" id="subtitle"></div></div>
+  <div class="hright"><span id="conn"><span class="dot"></span>Connecting</span><button class="hbtn" data-act="theme" id="themebtn"></button><button class="hbtn" data-act="qr">Join link</button></div>
+</div></header>
+<nav id="nav" hidden></nav>
+<main id="app"><p class="note">Loading scores...</p></main>
+<div id="overlay"></div>
+
+<script>
+var scorePoints = <?!= scorePointsSrc ?>;
+var applyField = <?!= applyFieldSrc ?>;
+var PAGE_URL = <?!= JSON.stringify(pageUrl) ?>;
+
+var S = null, lastJson = '', offset = 0, view = 'live', pin = null, pinErr = '', showPin = false;
+var scoreGame = null, writeEpoch = 0, pending = 0, queue = Promise.resolve(), saveErr = '', lastOk = 0, needsRender = false, armed = '', armTimer = null, resetErr = '';
+
+function esc(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function rpc(fn, args) {
+  return new Promise(function (ok, no) {
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
+    r[fn].apply(r, args || []);
+  });
+}
+function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
+function team(id) { for (var i = 0; i < S.teams.length; i++) if (S.teams[i].id === id) return S.teams[i]; return { name:id }; }
+function nowMs() { return Date.now() + offset; }
+function fmtPts(x) { return (Math.round(x * 10) / 10).toString(); }
+function pts(g, lane) { return scorePoints(g.scores[lane], g.status === 'Final'); }
+
+// ---- data
+function poll() {
+  if (document.hidden) return;
+  var epoch = writeEpoch;
+  rpc('getState').then(function (json) {
+    lastOk = Date.now();
+    showConn(true);
+    if (epoch !== writeEpoch || pending > 0) return;
+    var st = JSON.parse(json);
+    offset = st.now - Date.now();
+    delete st.now;
+    var clean = JSON.stringify(st);
+    if (clean !== lastJson) { lastJson = clean; S = st; render(); }
+  }).catch(function () { showConn(false); });
+}
+function showConn(ok) {
+  var el = document.getElementById('conn');
+  el.innerHTML = ok ? '<span class="dot"></span>Live' : '<span class="dot off"></span>Reconnecting';
+}
+function write(fn, args) {
+  writeEpoch++;
+  pending++;
+  queue = queue.then(function () {
+    return rpc(fn, [pin].concat(args));
+  }).catch(function (e) {
+    saveErr = 'Last change did not save (' + (e && e.message ? e.message : 'connection problem') + '). Check it and enter it again.';
+  }).then(function () {
+    pending--;
+    if (!pending) { writeEpoch++; lastJson = ''; if (saveErr) render(); poll(); }
+  });
+}
+
+// ---- derived
+function standings() {
+  var rows = S.teams.map(function (t) { return { t:t, gp:0, br:0, ro:0, ti:0, pe:0, tot:0, best:null, fast:null }; });
+  function find(id) { for (var i = 0; i < rows.length; i++) if (rows[i].t.id === id) return rows[i]; }
+  S.games.forEach(function (g) {
+    if (g.status !== 'Final') return;
+    [['A', g.a], ['B', g.b]].forEach(function (pair) {
+      var r = find(pair[1]), p = pts(g, pair[0]);
+      r.gp++; r.br += p.bridger; r.ro += p.rover; r.ti += p.time; r.pe += p.penalty; r.tot += p.total;
+      if (r.best === null || p.total > r.best) r.best = p.total;
+      if (p.earned && (r.fast === null || Number(g.scores[pair[0]].timeSec) < r.fast)) r.fast = Number(g.scores[pair[0]].timeSec);
+    });
+  });
+  rows.sort(function (x, y) {
+    return (y.tot - x.tot) || ((y.best || 0) - (x.best || 0)) ||
+           ((x.fast === null ? 1e9 : x.fast) - (y.fast === null ? 1e9 : y.fast)) || x.t.name.localeCompare(y.t.name);
+  });
+  return rows;
+}
+function currentGame() {
+  var live = S.games.filter(function (g) { return g.status === 'Live'; });
+  if (live.length) return live[0];
+  var next = S.games.filter(function (g) { return g.status === 'Upcoming'; });
+  return next.length ? next[0] : null;
+}
+function clockText(g, lane) {
+  var fin = g.scores[lane].timeSec;
+  if (fin !== '' && fin !== null) return 'Done ' + fin + ' s';
+  if (g.status === 'Final') return '';
+  if (!g.clock[lane]) return '4:00';
+  var left = 240 - (nowMs() - g.clock[lane]) / 1000;
+  if (left <= 0) return 'TIME';
+  var s = Math.ceil(left);
+  return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+}
+
+// ---- live view
+function clockEl(g, lane) { return '<div class="clock" data-game="' + g.n + '" data-lane="' + lane + '">' + esc(clockText(g, lane)) + '</div>'; }
+function tickRow(label, done) { return '<div class="tick' + (done ? ' done' : '') + '"><b>' + (done ? '&#10003;' : '&ndash;') + '</b>' + label + '</div>'; }
+function laneCard(g, lane) {
+  var s = g.scores[lane], p = pts(g, lane), id = lane === 'A' ? g.a : g.b;
+  var timeLabel = g.status === 'Final' || p.earned ? 'Time ' + fmtPts(p.time) + '/50' : 'Time pending';
+  var h = '<div class="lane l' + lane + '"><div class="lane-head"><div class="lane-label">LANE ' + lane + '</div>' + clockEl(g, lane) + '</div>' +
+    '<div class="lane-head"><div class="lane-name">' + esc(team(id).name) + '</div><div class="lane-total">' + fmtPts(p.total) + '</div></div>' +
+    '<div class="parts"><span>Bridger ' + p.bridger + '/50</span><span>Rover ' + p.rover + '/50</span><span>' + timeLabel + '</span>' +
+    (p.penalty ? '<span>Penalty &minus;' + fmtPts(p.penalty) + '</span>' : '') + '</div><div class="ticks">' +
+    '<div class="tick-h">BRIDGER</div>' +
+    tickRow('Speed bump', +s.bb1) + tickRow('Deploys bridge', +s.deploy) +
+    tickRow('Places bridge', +s.place && !+s.hand) + tickRow('Speed bump back', +s.bb2) +
+    '<div class="tick-h">ROVER</div>' +
+    tickRow('Speed bump', +s.rb1) + tickRow('Traverses notch', +s.notch) +
+    tickRow('Retrieved: ' + (+s.bearsGot) + '/2 bears', +s.bearsGot === 2) + tickRow('Retrieved: human', +s.humanGot) +
+    tickRow('Speed bump back', +s.rb2) + tickRow('Returned: ' + (+s.bearsBack) + '/2 bears', +s.bearsBack === 2) +
+    tickRow('Returned: human intact', +s.humanBack) + '</div>';
+  if (+s.touched) h += '<span class="flag">Touched bot: no time bonus</span>';
+  if (+s.hand) h += '<span class="flag">Bridge placed by hand</span>';
+  return h + '</div>';
+}
+function liveHtml() {
+  var g = currentGame(), rows = standings(), done = S.games.filter(function (x) { return x.status === 'Final'; }).length, h = '';
+  if (g) {
+    h += '<div class="card"><div class="now-top"><div><div class="now-title">' + (g.status === 'Live' ? 'Now playing' : 'Up next') + ': Game ' + g.n + ' of ' + S.games.length + '</div>' +
+      '<div class="note" style="margin:0">' + esc(team(g.a).name) + ' vs ' + esc(team(g.b).name) + '</div></div>' +
+      '</div>' +
+      '<div class="lanes">' + laneCard(g, 'A') + laneCard(g, 'B') + '</div></div>';
+  } else {
+    h += '<div class="card"><div class="now-top"><div class="now-title">All games are final. Congratulations, ' + esc(rows[0].t.name) + '!</div></div></div>';
+  }
+  var anyPen = rows.some(function (r) { return r.pe; });
+  h += '<h2>Standings (' + done + ' of ' + S.games.length + ' games final)</h2><div class="card tablewrap"><table><thead><tr><th class="tl">#</th><th class="tl">Team</th><th>Games</th><th class="hideS">Bridger</th><th class="hideS">Rover</th><th class="hideS">Time</th>' +
+    (anyPen ? '<th class="hideS">Penalty</th>' : '') + '<th>Best</th><th>Total</th></tr></thead><tbody>';
+  rows.forEach(function (r, i) {
+    h += '<tr' + (i === 0 && done ? ' class="first"' : '') + '><td class="tl">' + (i + 1) + '</td><td class="tl team">' + esc(r.t.name) + '</td><td>' + r.gp + '</td><td class="hideS">' + fmtPts(r.br) + '</td><td class="hideS">' + fmtPts(r.ro) + '</td><td class="hideS">' + fmtPts(r.ti) + '</td>' +
+      (anyPen ? '<td class="hideS">' + fmtPts(r.pe) + '</td>' : '') + '<td>' + (r.best === null ? '&ndash;' : fmtPts(r.best)) + '</td><td class="tot">' + fmtPts(r.tot) + '</td></tr>';
+  });
+  h += '</tbody></table></div><p class="note">Most total points wins. Standings count final games only. Ties go to the best single game, then the fastest finish.</p>';
+  h += '<h2>Schedule</h2><div class="card tablewrap"><table><thead><tr><th class="tl">Game</th><th class="tl">Lane A</th><th>Pts</th><th class="tl">Lane B</th><th>Pts</th><th>Status</th></tr></thead><tbody>';
+  S.games.forEach(function (x) {
+    var pa = pts(x, 'A'), pb = pts(x, 'B'), started = x.status !== 'Upcoming';
+    var ca = x.status === 'Final' && pa.total > pb.total ? ' winner' : '', cb = x.status === 'Final' && pb.total > pa.total ? ' winner' : '';
+    h += '<tr' + (x.status === 'Live' ? ' class="liverow"' : '') + '><td class="tl">' + x.n + '</td><td class="tl team' + ca + '" style="font-weight:' + (ca ? 700 : 400) + '">' + esc(team(x.a).name) + '</td><td class="' + ca + '">' + (started ? fmtPts(pa.total) : '&ndash;') +
+      '</td><td class="tl team' + cb + '" style="font-weight:' + (cb ? 700 : 400) + '">' + esc(team(x.b).name) + '</td><td class="' + cb + '">' + (started ? fmtPts(pb.total) : '&ndash;') +
+      '</td><td><span class="pill ' + x.status.toLowerCase() + '">' + x.status + '</span></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += footHtml();
+  return h;
+}
+function footHtml() {
+  var h = '<div class="foot"><span>Scores update by themselves every few seconds.</span>';
+  if (pin) h += '<button class="linkbtn" data-act="signout">Scorer sign out</button>';
+  else h += '<button class="linkbtn" data-act="showpin">Scorer sign-in</button>';
+  h += '</div>';
+  if (showPin && !pin) {
+    h += '<form class="pinform" id="pinform"><label for="pinbox">Scorer PIN</label><input id="pinbox" type="password" autocomplete="off"><button class="btn pri">Sign in</button>' +
+      (pinErr ? '<span class="err">' + esc(pinErr) + '</span>' : '') + '</form>';
+  }
+  return h;
+}
+
+// ---- scoring view
+function tgl(lane, f, val, label, bad, disabled) {
+  return '<button class="tgl' + (bad ? ' bad' : '') + (+val ? ' on' : '') + '" data-act="field" data-lane="' + lane + '" data-f="' + f + '" data-v="' + (+val ? 0 : 1) + '"' + (disabled ? ' disabled' : '') + ' aria-pressed="' + (+val ? 'true' : 'false') + '" aria-label="' + esc(label) + '">' + (+val ? 'YES' : 'No') + '</button>';
+}
+function stepper(lane, f, val, label) {
+  var h = '<div class="step" role="group" aria-label="' + esc(label) + '">';
+  for (var i = 0; i <= 2; i++) h += '<button class="' + (+val === i ? 'on' : '') + '" data-act="field" data-lane="' + lane + '" data-f="' + f + '" data-v="' + i + '">' + i + '</button>';
+  return h + '</div>';
+}
+function row(label, ctl, sub) { return '<div class="row"><div>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + ctl + '</div>'; }
+function scoreLane(g, lane) {
+  var s = g.scores[lane], p = pts(g, lane), id = lane === 'A' ? g.a : g.b;
+  var h = '<div class="lane l' + lane + '"><div class="lane-label">LANE ' + lane + '</div><div class="lane-name">' + esc(team(id).name) + '</div>';
+  h += '<div class="laneclock"><button class="btn pri" data-act="clock" data-lane="' + lane + '">' + (armed === 'clock' + g.n + lane ? 'Tap again to restart' : g.clock[lane] ? 'Restart clock' : 'Start clock') + '</button>' +
+    '<button class="btn go" data-act="stop" data-lane="' + lane + '"' + (g.clock[lane] && s.timeSec === '' ? '' : ' disabled') + '>Team finished</button>' + clockEl(g, lane) + '</div>';
+  h += '<div class="sec">BRIDGER</div>' +
+    row('Speed bump (first)', tgl(lane, 'bb1', s.bb1, 'Bridger speed bump first'), '5 pts') +
+    row('Deploys bridge', tgl(lane, 'deploy', s.deploy, 'Deploys bridge'), '20 pts') +
+    row('Places bridge on notch', tgl(lane, 'place', s.place, 'Places bridge', false, +s.hand), +s.hand ? 'Lost: placed by hand' : '20 pts') +
+    row('Speed bump (second)', tgl(lane, 'bb2', s.bb2, 'Bridger speed bump second'), '5 pts');
+  h += '<div class="sec">ROVER</div>' +
+    row('Speed bump (first)', tgl(lane, 'rb1', s.rb1, 'Rover speed bump first'), '5 pts') +
+    row('Traverses notch', tgl(lane, 'notch', s.notch, 'Traverses notch'), '10 pts') +
+    row('Bears retrieved', stepper(lane, 'bearsGot', s.bearsGot, 'Bears retrieved'), '5 pts each') +
+    row('Human retrieved', tgl(lane, 'humanGot', s.humanGot, 'Human retrieved'), '10 pts') +
+    row('Speed bump (second)', tgl(lane, 'rb2', s.rb2, 'Rover speed bump second'), '5 pts') +
+    row('Bears back at Start', stepper(lane, 'bearsBack', s.bearsBack, 'Bears returned'), '2 pts each') +
+    row('Intact human back at Start', tgl(lane, 'humanBack', s.humanBack, 'Human returned intact'), '6 pts');
+  h += '<div class="sec">TIME AND ADJUSTMENTS</div>' +
+    row('Finish time (s)', '<input type="number" min="0" max="240" step="0.1" inputmode="decimal" data-input="timeSec" data-lane="' + lane + '" aria-label="Finish time in seconds" value="' + esc(s.timeSec) + '">', p.earned ? fmtPts(p.time) + ' time pts' : 'Bonus needs all tasks done') +
+    row('Touched a bot', tgl(lane, 'touched', s.touched, 'Touched a bot', true), 'Time pts become 9') +
+    row('Bridge placed by hand', tgl(lane, 'hand', s.hand, 'Bridge placed by hand', true), 'Loses 20 for placing. Time pts become 9') +
+    row('Penalty points', '<input type="number" min="0" max="150" step="1" inputmode="numeric" data-input="penalty" data-lane="' + lane + '" aria-label="Penalty points" value="' + esc(s.penalty) + '">', 'Interference, etc.');
+  h += '<div class="sumline"><span>Bridger ' + p.bridger + ' + Rover ' + p.rover + ' + Time ' + (g.status === 'Final' || p.earned ? fmtPts(p.time) : '?') + (p.penalty ? ' &minus; ' + fmtPts(p.penalty) : '') + '</span><span>Total ' + fmtPts(p.total) + '</span></div>';
+  return h + '</div>';
+}
+function scoreHtml() {
+  if (!scoreGame) { var c = currentGame(); scoreGame = c ? c.n : S.games.length; }
+  var g = S.games[scoreGame - 1];
+  var opts = S.games.map(function (x) {
+    return '<option value="' + x.n + '"' + (x.n === g.n ? ' selected' : '') + '>Game ' + x.n + ': ' + esc(team(x.a).name) + ' vs ' + esc(team(x.b).name) + ' (' + x.status + ')</option>';
+  }).join('');
+  var h = saveErr ? '<div class="banner">' + esc(saveErr) + '</div>' : '';
+  h += '<div class="card"><div class="ctl"><select id="gamepick" class="grow" aria-label="Choose game">' + opts + '</select></div>';
+  h += '<div class="ctl"><div class="grow"></div>' +
+    (g.status === 'Final'
+      ? '<span class="pill final">Final</span><button class="btn" data-act="status" data-v="Live">Reopen</button>'
+      : '<button class="btn go" data-act="final">' + (armed === 'final' + g.n ? 'Tap again to confirm' : 'Both teams done: mark final') + '</button>') + '</div>';
+  h += '<div class="lanes">' + scoreLane(g, 'A') + scoreLane(g, 'B') + '</div></div>';
+  return h + footHtml();
+}
+function teamsHtml() {
+  var h = saveErr ? '<div class="banner">' + esc(saveErr) + '</div>' : '';
+  h += '<h2 style="margin-top:4px">Team names</h2><div class="card">';
+  S.teams.forEach(function (t, i) {
+    h += '<div class="teamrow"><span>' + esc(t.id) + '</span><input type="text" maxlength="30" data-team="' + i + '" aria-label="Name for ' + esc(t.id) + '" value="' + esc(t.name) + '"></div>';
+  });
+  h += '</div><p class="note">Type a new name and click away. It updates everywhere, including for games already played.</p>';
+  h += '<h2>Reset all scores</h2><div class="card"><div class="ctl"><label for="resetbox">Type RESET to clear every score and clock. Team names stay. This cannot be undone.</label>' +
+    '<input id="resetbox" type="text" autocomplete="off" aria-label="Type RESET to confirm"><button class="btn" data-act="reset">Reset all scores</button>' +
+    (resetErr ? '<span class="' + (resetErr === 'Scores cleared.' ? 'pill final' : 'err') + '">' + esc(resetErr) + '</span>' : '') + '</div></div>';
+  return h + footHtml();
+}
+
+// ---- render
+function render() {
+  if (!S) return;
+  var a = document.activeElement;
+  if (a && a.tagName === 'INPUT' && document.getElementById('app').contains(a)) { needsRender = true; return; }
+  needsRender = false;
+  document.getElementById('title').textContent = S.title;
+  document.getElementById('subtitle').textContent = S.subtitle + ' Live Scores';
+  var nav = document.getElementById('nav');
+  nav.hidden = !pin;
+  if (pin) nav.innerHTML = [['live', 'Live view'], ['score', 'Score games'], ['teams', 'Teams &amp; reset']].map(function (t) {
+    return '<button class="' + (view === t[0] ? 'on' : '') + '" data-act="view" data-v="' + t[0] + '">' + t[1] + '</button>';
+  }).join('');
+  var y = window.scrollY;
+  document.getElementById('app').innerHTML = (!pin || view === 'live') ? liveHtml() : view === 'score' ? scoreHtml() : teamsHtml();
+  window.scrollTo(0, y);
+}
+function tick() {
+  if (!S) return;
+  var els = document.querySelectorAll('.clock[data-game]');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i], t = clockText(S.games[Number(el.dataset.game) - 1], el.dataset.lane);
+    if (el.textContent !== t) el.textContent = t;
+    el.classList.toggle('over', t === 'TIME');
+  }
+}
+
+// ---- actions
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themebtn').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+  try { localStorage.setItem('theme', t); } catch (e) {}
+}
+function confirmTap(what) {
+  if (armed === what) return true;
+  armed = what;
+  clearTimeout(armTimer);
+  armTimer = setTimeout(function () { armed = ''; render(); }, 4000);
+  render();
+  return false;
+}
+function setLocal(lane, f, v) {
+  var g = S.games[scoreGame - 1];
+  applyField(g.scores[lane], f, v);
+  if (g.status === 'Upcoming') g.status = 'Live';
+  write('setField', [g.n, lane, f, v]);
+  saveErr = '';
+  render();
+}
+function showQr() {
+  var o = document.getElementById('overlay');
+  o.innerHTML = '<div class="overlay" data-act="closeqr"><div class="qrbox"><div id="qr"></div><p>' + esc(PAGE_URL) + '</p><button class="btn">Close</button></div></div>';
+  function draw() { if (window.QRCode) new QRCode(document.getElementById('qr'), { text:PAGE_URL, width:300, height:300 }); }
+  if (window.QRCode) return draw();
+  var sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+  sc.onload = draw;
+  document.head.appendChild(sc);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!b) return;
+  var act = b.dataset.act, g = S && scoreGame ? S.games[scoreGame - 1] : null;
+  if (act === 'qr') showQr();
+  else if (act === 'reset') {
+    var box = document.getElementById('resetbox');
+    if (box.value.trim().toUpperCase() !== 'RESET') { resetErr = 'Type RESET in the box first.'; box.blur(); render(); return; }
+    box.value = ''; box.blur(); resetErr = 'Scores cleared.'; saveErr = ''; scoreGame = null;
+    S.games.forEach(function (x) {
+      x.status = 'Upcoming'; x.clock = { A:0, B:0 };
+      ['A', 'B'].forEach(function (l) { Object.keys(x.scores[l]).forEach(function (f) { x.scores[l][f] = f === 'timeSec' ? '' : 0; }); });
+    });
+    write('resetAll', []);
+    render();
+  }
+  else if (act === 'theme') setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  else if (act === 'closeqr') document.getElementById('overlay').innerHTML = '';
+  else if (act === 'showpin') { showPin = true; render(); var p = document.getElementById('pinbox'); if (p) p.focus(); }
+  else if (act === 'signout') { pin = null; store('pin', ''); view = 'live'; render(); }
+  else if (act === 'view') { view = b.dataset.v; render(); }
+  else if (act === 'field') setLocal(b.dataset.lane, b.dataset.f, Number(b.dataset.v));
+  else if (act === 'stop') {
+    if (g.clock[b.dataset.lane]) setLocal(b.dataset.lane, 'timeSec', Math.min(240, Math.round((nowMs() - g.clock[b.dataset.lane]) / 100) / 10));
+  } else if (act === 'clock') {
+    var cl = b.dataset.lane;
+    if (g.clock[cl] && !confirmTap('clock' + g.n + cl)) return;
+    armed = '';
+    g.clock[cl] = nowMs(); g.scores[cl].timeSec = ''; g.status = 'Live';
+    write('startClock', [g.n, cl]);
+    render();
+  } else if (act === 'status') {
+    g.status = b.dataset.v;
+    write('setGameStatus', [g.n, g.status]);
+    render();
+  } else if (act === 'final') {
+    if (!confirmTap('final' + g.n)) return;
+    armed = '';
+    g.status = 'Final';
+    write('setGameStatus', [g.n, 'Final']);
+    if (g.n < S.games.length) scoreGame = g.n + 1;
+    render();
+    window.scrollTo(0, 0);
+  }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.id === 'gamepick') { scoreGame = Number(t.value); t.blur(); render(); return; }
+  if (t.dataset.input) { var v = t.value, l = t.dataset.lane, f = t.dataset.input; t.blur(); setLocal(l, f, v); return; }
+  if (t.dataset.team !== undefined) {
+    var i = Number(t.dataset.team), name = t.value.trim();
+    t.blur();
+    if (name) { S.teams[i].name = name; write('renameTeam', [i, name]); saveErr = ''; }
+    render();
+  }
+});
+document.addEventListener('focusout', function () { setTimeout(function () { if (needsRender) render(); }, 0); });
+document.addEventListener('submit', function (e) {
+  if (e.target.id !== 'pinform') return;
+  e.preventDefault();
+  var val = document.getElementById('pinbox').value;
+  document.activeElement.blur();
+  rpc('checkPin', [val]).then(function (ok) {
+    if (ok) { pin = val; store('pin', val); showPin = false; pinErr = ''; view = 'score'; }
+    else pinErr = 'That PIN did not work.';
+    render();
+  }).catch(function () { pinErr = 'Could not reach the server. Try again.'; render(); });
+});
+document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+
+var savedTheme = null;
+try { savedTheme = localStorage.getItem('theme'); } catch (e) {}
+setTheme(savedTheme === 'light' ? 'light' : 'dark');
+var savedPin = store('pin');
+if (savedPin) rpc('checkPin', [savedPin]).then(function (ok) { if (ok) { pin = savedPin; view = 'score'; render(); } });
+poll();
+setInterval(poll, 5000);
+setInterval(tick, 250);
+</script>
+</body>
+</html>
